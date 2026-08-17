@@ -11,7 +11,7 @@ room = pra.ShoeBox(
 )
 
 # Sound source
-room.add_source([2.0, 3.5, 1.5])
+room.add_source( [1.5, 1.0, 1.5])
 
 # Microphone array
 mic_positions = np.c_[

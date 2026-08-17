@@ -2,6 +2,7 @@ import numpy as np
 import pyroomacoustics as pra
 from scipy.io import wavfile
 import matplotlib.pyplot as plt
+from skimage.restoration import unwrap_phase
 
 # ---------------- Config ----------------
 room_dim = [6, 6, 2.5]       # x, y, z in meters
@@ -9,11 +10,11 @@ fs = 16000
 rt60_target = 0.4            # seconds
 snr_db = 15                  # dB
 
-source_pos = [1.94, 2.06, 1.5] # x, y, z
+source_pos =  [4.5, 1.0, 1.5]
 mic1_pos = [2.7, 1.0, 1.5]
 mic2_pos = [3.3, 1.0, 1.5]
 
-audio_path = r"C:\Users\kirit\OneDrive\Documents\Semester 2\Software defined communication\ezyZip.wav"    # any mono speech/noise clip
+audio_path = r"C:\Users\kirit\OneDrive\Documents\Semester 2\Software defined communication\archive\train\ahw\arctic_a0003.wav"   # any mono speech/noise clip
 
 # ---------------- Room + RIR ----------------
 e_absorption, max_order = pra.inverse_sabine(rt60_target, room_dim)
@@ -55,15 +56,34 @@ def stft(sig, n_fft=2048, hop=512):
 Yl = stft(sig_l)
 Yr = stft(sig_r)
 
-# ---------------- IPD ----------------
-ipd = np.angle(Yl / Yr)          # phase difference, radians, range [-pi, pi]
-ipd_deg = np.unwrap(ipd, axis=0) * 180 / np.pi
+         # wrapped phase, [-pi, pi]
+ipd_deg = np.angle(Yl / Yr) * 180 / np.pi 
+
+freq_res = fs / 2048         # Hz per bin, e.g. 16000/2048 ≈ 7.8 Hz/bin
+max_valid_freq = 343 / (2 * 0.6)   # ≈ 286 Hz
+max_valid_bin = int(max_valid_freq / freq_res)   # ≈ 37
+
+# Use magnitude to ignore low-energy (noise-dominated) bins/frames
+mag = np.abs(Yl[:max_valid_bin, :]) * np.abs(Yr[:max_valid_bin, :])
+weights = mag / mag.sum()
+
+wrapped_ipd = np.angle(Yl[:max_valid_bin, :] / Yr[:max_valid_bin, :])
+mean_ipd_deg = np.sum(wrapped_ipd * weights) * 180 / np.pi
+
+print(f"Magnitude-weighted mean IPD: {mean_ipd_deg:.2f}°")
+
+corr = np.correlate(sig_l, sig_r, mode='full')
+lag = np.argmax(corr) - (len(sig_r) - 1)
+print("Sample lag:", lag, "-> time delay (s):", lag / fs)
+
 
 # ---------------- Plot ----------------
 plt.figure(figsize=(8, 5))
-plt.imshow(ipd_deg, aspect='auto', origin='lower',
-           extent=[0, ipd_deg.shape[1], 0, fs/2/1000],
-           cmap='coolwarm', vmin=-30, vmax=30)
+
+plt.imshow(ipd_deg[:max_valid_bin, :], aspect='auto', origin='lower',
+           extent=[0, ipd_deg.shape[1], 0, max_valid_freq],
+           cmap='coolwarm', vmin=-180, vmax=180)
+
 plt.colorbar(label='IPD (deg)')
 plt.xlabel('Time frame')
 plt.ylabel('Frequency (kHz)')

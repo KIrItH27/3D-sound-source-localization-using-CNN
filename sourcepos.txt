@@ -1,0 +1,6 @@
+Azimuth	Direction	source_pos
+0°	    Far right (in line with mic array)	            [4.5, 1.0, 1.5]
+45°	    Right-of-center	                                [4.06, 2.06, 1.5]
+90°	    Straight ahead (equidistant from both mics)	    [3.0, 2.5, 1.5]
+135°	Left-of-center	                                [1.94, 2.06, 1.5]
+180°	Far left (in line with mic array)	            [1.5, 1.0, 1.5]
